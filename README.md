@@ -1,0 +1,50 @@
+# HBuilderV 自定义模型
+
+在 HBuilderV 中管理 customendpoint 端点组，从 VS Code 导入模型，并一键把模型配置写入 uni-agent。
+
+## 功能
+
+- 左侧活动栏「自定义模型」Webview 面板
+- 新增 / 编辑 / 删除端点组和模型
+- 从当前 VS Code 的 `chatLanguageModels.json` 导入 `vendor: customendpoint` 端点组
+- 激活模型时写入 uni-agent 的 `api-keys.json`、`settings.json`、`config/config.json`
+- API Key 保存在 HBuilderV `SecretStorage`，不会写进面板或日志
+
+## 安装
+
+构建 VSIX：
+
+```bash
+pnpm install
+pnpm run compile
+pnpm run package
+```
+
+在 HBuilderV 扩展视图选择「从 VSIX 安装」，选择生成的 `hbuilderv-custom-endpoint.vsix`。
+
+## 使用
+
+1. 点击左侧活动栏「自定义模型」。
+2. 点击「从 VS Code 导入」，会读取 VS Code 的 `chatLanguageModels.json` 并尝试解密 API Key（macOS）。
+3. 在某个模型上点击「设为 uni-agent 模型」。
+4. 按提示重载 HBuilderV 窗口，让 uni-agent 重新加载配置。
+
+也可以点击「新增端点」，手动填写端点组、Base URL、API Key 和模型列表。
+
+## 说明
+
+- 激活时写入路径：
+  - macOS: `~/Library/Application Support/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/uni-agent/`
+  - Windows: `%APPDATA%/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/uni-agent/`
+  - Linux: `~/.config/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/uni-agent/`
+- VS Code API Key 自动解密仅支持 macOS（使用 Keychain 中 `Code Safe Storage` 密钥）。其他平台会导入端点组和模型，但需要手动填写 API Key。
+- API 类型 `messages` 会映射为 uni-agent 供应商 `anthropic`，其他映射为 `openai-compatible`。
+- 本版本不实现 HBuilderV 原生 `LanguageModelChatProvider`。
+
+## 开发
+
+```bash
+pnpm run compile
+pnpm run test
+pnpm run package
+```

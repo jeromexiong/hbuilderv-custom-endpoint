@@ -1,0 +1,102 @@
+{
+  "name": "hbuilderv-custom-endpoint",
+  "displayName": "HBuilderV 自定义模型",
+  "description": "管理 customendpoint 端点组，从 VS Code 导入模型并一键切换到 uni-agent",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": ""
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "hbuilderv",
+    "uni-agent",
+    "customendpoint"
+  ],
+  "activationEvents": [
+    "onView:customEndpoints.view",
+    "onCommand:customEndpoints.refresh",
+    "onCommand:customEndpoints.importVSCode",
+    "onCommand:customEndpoints.addGroup"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "customEndpoints",
+          "title": "自定义模型",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "customEndpoints": [
+        {
+          "type": "webview",
+          "id": "customEndpoints.view",
+          "name": "自定义模型"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "customEndpoints.refresh",
+        "title": "刷新自定义模型",
+        "category": "自定义模型",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "customEndpoints.importVSCode",
+        "title": "从 VS Code 导入模型",
+        "category": "自定义模型",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "customEndpoints.addGroup",
+        "title": "新增端点组",
+        "category": "自定义模型",
+        "icon": "$(add)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "customEndpoints.refresh",
+          "when": "view == customEndpoints.view",
+          "group": "navigation@1"
+        },
+        {
+          "command": "customEndpoints.importVSCode",
+          "when": "view == customEndpoints.view",
+          "group": "navigation@2"
+        },
+        {
+          "command": "customEndpoints.addGroup",
+          "when": "view == customEndpoints.view",
+          "group": "navigation@3"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p tsconfig.json",
+    "watch": "tsc -w -p tsconfig.json",
+    "test": "tsc -p tsconfig.json && node --test test/*.test.mjs",
+    "package": "vsce package --no-dependencies -o hbuilderv-custom-endpoint.vsix",
+    "vscode:prepublish": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.2.1",
+    "typescript": "^5.7.2"
+  }
+}
