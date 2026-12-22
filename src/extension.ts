@@ -11,6 +11,29 @@ import { importVSCodeGroups, readSelectedModelIds } from './vscodeImport';
 
 const VIEW_ID = 'customEndpoints.view';
 const PANEL_VIEW_TYPE = 'customEndpoints.panel';
+const DIALOG_VIEW_TYPE = 'customEndpoints.dialog';
+
+interface WebviewDialogLike {
+  readonly webview: vscode.Webview;
+  readonly onDidDispose: vscode.Event<void>;
+  dispose(): void;
+}
+
+interface OpenWebviewDialogOptions {
+  readonly viewType: string;
+  readonly title: string;
+  readonly size?: { readonly width: number; readonly height: number };
+  readonly closeOnClickOutside?: boolean;
+  readonly allowMoveToMainWindow?: false;
+  readonly webviewOptions?: vscode.WebviewOptions;
+}
+
+type OpenWebviewDialog = (options: OpenWebviewDialogOptions) => Thenable<WebviewDialogLike>;
+
+function getOpenWebviewDialog(): OpenWebviewDialog | undefined {
+  const fn = (vscode.window as unknown as { openWebviewDialog?: OpenWebviewDialog }).openWebviewDialog;
+  return typeof fn === 'function' ? fn.bind(vscode.window) : undefined;
+}
 
 function getVSCodeUserDir(platform: NodeJS.Platform, env: NodeJS.ProcessEnv = process.env): string {
   if (platform === 'darwin') {
@@ -30,101 +53,139 @@ function createNonce(): string {
   return crypto.randomBytes(16).toString('base64');
 }
 
-class CustomEndpointPanel {
-  static current: CustomEndpointPanel | undefined;
+class CustomEndpointDialog {
+  static current: CustomEndpointDialog | undefined;
 
+  private disposed = false;
   private readonly disposables: vscode.Disposable[] = [];
 
   private constructor(
-    private readonly panel: vscode.WebviewPanel,
-    private readonly context: vscode.ExtensionContext,
     private readonly controller: PanelController,
+    private readonly webview: vscode.Webview,
+    private readonly closeSurface: () => void,
   ) {
-    this.panel.webview.options = {
-      enableScripts: true,
-      localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'media')],
-    };
-    this.panel.webview.html = this.html();
     this.disposables.push(
-      this.panel.webview.onDidReceiveMessage((message: unknown) => {
+      webview.onDidReceiveMessage((message: unknown) => {
         void this.controller.handleMessage(message);
       }),
-      this.panel.onDidDispose(() => this.dispose()),
     );
-    void this.controller.sendState();
   }
 
-  static show(context: vscode.ExtensionContext, controller: PanelController): CustomEndpointPanel {
-    if (CustomEndpointPanel.current) {
-      CustomEndpointPanel.current.panel.reveal();
+  static async open(context: vscode.ExtensionContext, controller: PanelController): Promise<void> {
+    const existing = CustomEndpointDialog.current;
+    if (existing && !existing.disposed) {
       void controller.sendState();
-      return CustomEndpointPanel.current;
+      return;
     }
-    const panel = vscode.window.createWebviewPanel(
-      PANEL_VIEW_TYPE,
-      '自定义模型',
-      vscode.ViewColumn.Active,
-      { enableScripts: true, retainContextWhenHidden: true },
-    );
-    CustomEndpointPanel.current = new CustomEndpointPanel(panel, context, controller);
-    return CustomEndpointPanel.current;
-  }
 
-  private html(): string {
-    const mediaRoot = vscode.Uri.joinPath(this.context.extensionUri, 'media');
-    const scriptUri = this.panel.webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'main.js'));
-    const styleUri = this.panel.webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'style.css'));
-    return renderHtml(
+    const mediaRoot = vscode.Uri.joinPath(context.extensionUri, 'media');
+    const openDialog = getOpenWebviewDialog();
+    let webview: vscode.Webview;
+    let closeSurface: () => void;
+    let subscribeDispose: (listener: () => void) => void;
+
+    if (openDialog) {
+      const dialog = await openDialog({
+        viewType: DIALOG_VIEW_TYPE,
+        title: '自定义模型',
+        size: { width: 1040, height: 760 },
+        closeOnClickOutside: true,
+        allowMoveToMainWindow: false,
+        webviewOptions: {
+          enableScripts: true,
+          localResourceRoots: [mediaRoot],
+        },
+      });
+      webview = dialog.webview;
+      closeSurface = () => dialog.dispose();
+      subscribeDispose = (listener) => dialog.onDidDispose(listener);
+    } else {
+      const panel = vscode.window.createWebviewPanel(
+        PANEL_VIEW_TYPE,
+        '自定义模型',
+        vscode.ViewColumn.Active,
+        { enableScripts: true, retainContextWhenHidden: true },
+      );
+      webview = panel.webview;
+      closeSurface = () => panel.dispose();
+      subscribeDispose = (listener) => panel.onDidDispose(listener);
+    }
+
+    webview.options = {
+      enableScripts: true,
+      localResourceRoots: [mediaRoot],
+    };
+
+    const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'main.js'));
+    const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'style.css'));
+    webview.html = renderHtml(
       createNonce(),
-      this.panel.webview.cspSource,
+      webview.cspSource,
       scriptUri.toString(),
       styleUri.toString(),
     );
+
+    const instance = new CustomEndpointDialog(controller, webview, closeSurface);
+    CustomEndpointDialog.current = instance;
+    subscribeDispose(() => instance.cleanup());
+    void controller.sendState();
   }
 
   postMessage(message: unknown): void {
-    void this.panel.webview.postMessage(message);
+    if (this.disposed) return;
+    void this.webview.postMessage(message);
   }
 
-  private dispose(): void {
-    CustomEndpointPanel.current = undefined;
+  private cleanup(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     while (this.disposables.length) this.disposables.pop()?.dispose();
+    if (CustomEndpointDialog.current === this) CustomEndpointDialog.current = undefined;
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.cleanup();
+    try {
+      this.closeSurface();
+    } catch {
+      // host may already have disposed the surface
+    }
   }
 }
 
-class CustomEndpointLauncherProvider implements vscode.WebviewViewProvider {
-  constructor(
-    private readonly context: vscode.ExtensionContext,
-    private readonly openPanel: () => void,
-  ) {}
+class CustomEndpointLauncherProvider implements vscode.WebviewViewProvider, vscode.Disposable {
+  private opening = false;
+  private readonly disposables: vscode.Disposable[] = [];
+
+  constructor(private readonly openDialog: () => Promise<void>) {}
+
+  dispose(): void {
+    while (this.disposables.length) this.disposables.pop()?.dispose();
+  }
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
-    const nonce = createNonce();
-    webviewView.webview.options = {
-      enableScripts: true,
-      localResourceRoots: [],
+    webviewView.webview.options = { enableScripts: false };
+    webviewView.webview.html = '<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:transparent}</style></head><body></body></html>';
+
+    // 点击活动栏图标时视图变为可见；立即打开模态弹框并收起侧栏，避免闪屏。
+    const trigger = () => {
+      if (!webviewView.visible) return;
+      void this.trigger();
     };
-    webviewView.webview.html = `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
-<style>
-  html, body { margin: 0; padding: 0; background: #0a0d11; }
-  body { display: none; }
-  .boot { display: flex; align-items: center; justify-content: center; height: 120px; color: #586674; font: 12px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
-</style></head>
-<body>
-  <div class="boot">正在打开自定义模型面板…</div>
-  <script nonce="${nonce}">
-    const vscode = acquireVsCodeApi();
-    vscode.postMessage({ type: 'openFull' });
-  </script>
-</body></html>`;
-    webviewView.webview.onDidReceiveMessage((message: unknown) => {
-      if (message && typeof message === 'object' && (message as { type?: string }).type === 'openFull') {
-        this.openPanel();
-        void vscode.commands.executeCommand('workbench.action.closeSidebar');
-      }
-    });
+    this.disposables.push(webviewView.onDidChangeVisibility(trigger));
+    trigger();
+  }
+
+  private async trigger(): Promise<void> {
+    if (this.opening) return;
+    this.opening = true;
+    try {
+      await vscode.commands.executeCommand('workbench.action.closeSidebar');
+      await this.openDialog();
+    } finally {
+      this.opening = false;
+    }
   }
 }
 
@@ -138,8 +199,6 @@ export function activate(context: vscode.ExtensionContext): void {
   const vscodeUserDir = getVSCodeUserDir(platform);
   const stateDbPath = path.join(vscodeUserDir, 'globalStorage', 'state.vscdb');
   const uniAgentDir = getUniAgentDir(platform);
-
-  let panel: CustomEndpointPanel | undefined;
 
   const controller = createPanelController({
     store,
@@ -160,30 +219,28 @@ export function activate(context: vscode.ExtensionContext): void {
     },
     activate: async (group, model, apiKey) => activateModel(uniAgentDir, group, model, apiKey),
     readUniAgentState: async () => readUniAgentState(uniAgentDir),
-    postMessage: (message) => panel?.postMessage(message),
+    postMessage: (message) => CustomEndpointDialog.current?.postMessage(message),
   });
 
-  const openPanel = () => {
-    panel = CustomEndpointPanel.show(context, controller);
-  };
-
-  const launcher = new CustomEndpointLauncherProvider(context, openPanel);
+  const openDialog = () => CustomEndpointDialog.open(context, controller);
+  const launcher = new CustomEndpointLauncherProvider(openDialog);
 
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(VIEW_ID, launcher),
-    vscode.commands.registerCommand('customEndpoints.open', () => openPanel()),
+    vscode.commands.registerCommand('customEndpoints.open', () => openDialog()),
     vscode.commands.registerCommand('customEndpoints.refresh', async () => {
-      openPanel();
+      await openDialog();
       await controller.sendState();
     }),
     vscode.commands.registerCommand('customEndpoints.importVSCode', async () => {
-      openPanel();
+      await openDialog();
       await controller.handleMessage({ type: 'importVSCode' });
     }),
     vscode.commands.registerCommand('customEndpoints.addGroup', async () => {
-      openPanel();
-      panel?.postMessage({ type: 'openAddGroup' });
+      await openDialog();
+      CustomEndpointDialog.current?.postMessage({ type: 'openAddGroup' });
     }),
+    { dispose: () => CustomEndpointDialog.current?.dispose() },
   );
 }
 
