@@ -4,7 +4,7 @@
 
 ## 安装
 
-1. 从 [Releases](https://github.com/jeromexiong/hbuilderv-custom-endpoint/releases/latest) 下载 `hbuilderv-custom-endpoint.vsix`。
+1. 从 [Releases](https://github.com/jeromexiong/hbuilderv-custom-endpoint/releases/latest) 下载 `hbuilderv-custom-endpoint-<version>.vsix`。
 2. 在 HBuilderV 扩展视图点击右上角 `...`，选择「从 VSIX 安装」，选中下载的文件。
 
 ## 使用
@@ -32,3 +32,12 @@ uni-agent 自定义 Key 模式的显示名固定为 `UNI_AGENT_MODEL`，且默�
   - macOS: `~/Library/Application Support/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/`
   - `api-keys.json`、`settings.json` 在根目录；`config/config.json`、`custom-endpoint-alias.json`、`plugin/custom-endpoint-alias.js` 在 `uni-agent/config/` 下
 - 自动刷新内部使用「重启扩展宿主」（Developer: Restart Extension Host）；若被拦截会提示手动重载窗口。
+
+## 发布
+
+```bash
+pnpm version patch   # 或 minor / major
+git push --follow-tags
+```
+
+推送 `v*.*.*` 标签后，GitHub Actions 会校验标签与 `package.json` 版本一致，构建 `hbuilderv-custom-endpoint-<version>.vsix` 并发布到 Release。

@@ -6,7 +6,9 @@ design-demos/**
 direction-approved.md
 node_modules/**
 .gitignore
+.github/**
 tsconfig.json
+*.vsix
 pnpm-lock.yaml
 **/*.map
 media/panel-real.png
