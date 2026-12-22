@@ -4,11 +4,12 @@
 
 ## 安装
 
-在 HBuilderV 扩展视图选择「从 VSIX 安装」，选中 [hbuilderv-custom-endpoint.vsix](./hbuilderv-custom-endpoint.vsix)。
+1. 从 [Releases](https://github.com/jeromexiong/hbuilderv-custom-endpoint/releases/latest) 下载 `hbuilderv-custom-endpoint.vsix`。
+2. 在 HBuilderV 扩展视图点击右上角 `...`，选择「从 VSIX 安装」，选中下载的文件。
 
 ## 使用
 
-![自定义模型面板](design-demos/shots/panel-real.png)
+![自定义模型面板](media/panel-real.png)
 
 1. 点击左侧活动栏「自定义模型」图标，或命令面板执行「自定义模型: 打开自定义模型面板」。
 2. 添加端点：
