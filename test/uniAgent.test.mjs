@@ -55,9 +55,16 @@ test('mergeConfigJson preserves existing providers and adds target model', () =>
       openai: { models: { X: { name: 'X' } } },
     },
   };
-  const merged = mergeConfigJson(existing, 'openai-compatible', model);
+  const merged = mergeConfigJson(existing, 'openai-compatible', [{
+    key: 'mimo-tp/mimo-v2.6-tp',
+    apiId: 'mimo-v2.6-flash',
+    displayName: 'mimo-tp/mimo-v2.6-tp',
+    model,
+  }]);
   assert.ok(merged.provider.openai);
-  const entry = merged.provider['openai-compatible'].models['mimo-v2.6-flash'];
+  const entry = merged.provider['openai-compatible'].models['mimo-tp/mimo-v2.6-tp'];
+  assert.equal(entry.id, 'mimo-v2.6-flash');
+  assert.equal(entry.name, 'mimo-tp/mimo-v2.6-tp');
   assert.equal(entry.limit.context, 1024000);
   assert.equal(entry.limit.output, 128000);
   assert.equal(entry.attachment, true);
@@ -72,22 +79,50 @@ test('activateModel writes all files and sets modelSelection customKey', () => {
   const res = activateModel(dir, group, model, 'sk-abc');
   assert.equal(res.provider, 'openai-compatible');
   assert.equal(res.modelId, 'mimo-v2.6-flash');
+  assert.equal(res.modelKey, 'mimo-tp/mimo-v2.6-tp');
   assert.ok(res.fingerprint);
 
   const apiKeys = JSON.parse(fs.readFileSync(path.join(dir, 'api-keys.json'), 'utf8'));
   assert.equal(apiKeys.UNI_AGENT_API_KEY, 'sk-abc');
-  assert.equal(apiKeys.UNI_AGENT_MODEL, 'mimo-v2.6-flash');
-  assert.equal(apiKeys.UNI_AGENT_SMALL_FAST_MODEL, 'mimo-v2.6-flash');
-  assert.equal(apiKeys.UNI_AGENT_MODEL_CONTEXT_WINDOW, '1024000');
+  assert.equal(apiKeys.UNI_AGENT_MODEL, 'mimo-tp/mimo-v2.6-tp');
+  assert.equal(apiKeys.UNI_AGENT_SMALL_FAST_MODEL, 'mimo-tp/mimo-v2.6-tp');
+  assert.equal(apiKeys.UNI_AGENT_MODEL_CONTEXT_WINDOW, undefined);
 
   const settings = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
   assert.equal(settings.modelSelection, 'customKey');
 
   const config = JSON.parse(fs.readFileSync(path.join(dir, 'uni-agent', 'config', 'config.json'), 'utf8'));
-  assert.ok(config.provider['openai-compatible'].models['mimo-v2.6-flash']);
+  const entry = config.provider['openai-compatible'].models['mimo-tp/mimo-v2.6-tp'];
+  assert.equal(entry.id, 'mimo-v2.6-flash');
+  assert.equal(entry.name, 'mimo-tp/mimo-v2.6-tp');
+  assert.equal(entry.limit.context, 1024000);
+  assert.equal(entry.limit.output, 128000);
+
+  const alias = JSON.parse(fs.readFileSync(path.join(dir, 'uni-agent', 'config', 'custom-endpoint-alias.json'), 'utf8'));
+  assert.equal(alias.apiId, 'mimo-v2.6-flash');
+  assert.deepEqual(alias.modelKeys, ['mimo-tp/mimo-v2.6-tp']);
+  assert.equal(alias.displayName, 'mimo-tp/mimo-v2.6-tp');
+
+  const plugin = fs.readFileSync(path.join(dir, 'uni-agent', 'config', 'plugin', 'custom-endpoint-alias.js'), 'utf8');
+  assert.ok(plugin.includes('module.exports'));
+  assert.ok(plugin.includes('custom-endpoint-alias'));
 
   const mode = fs.statSync(path.join(dir, 'api-keys.json')).mode & 0o777;
   assert.equal(mode, 0o600);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('activateModel writes both keys when display key starts with provider', () => {
+  const dir = tempDir();
+  const anthropicGroup = { ...group, name: 'anthropic', apiType: 'messages' };
+  const res = activateModel(dir, anthropicGroup, model, 'sk-abc');
+  assert.equal(res.provider, 'anthropic');
+  assert.equal(res.modelKey, 'anthropic/mimo-v2.6-tp');
+  const config = JSON.parse(fs.readFileSync(path.join(dir, 'uni-agent', 'config', 'config.json'), 'utf8'));
+  assert.equal(config.provider.anthropic.models['anthropic/mimo-v2.6-tp'].id, 'mimo-v2.6-flash');
+  assert.equal(config.provider.anthropic.models['mimo-v2.6-tp'].id, 'mimo-v2.6-flash');
+  const alias = JSON.parse(fs.readFileSync(path.join(dir, 'uni-agent', 'config', 'custom-endpoint-alias.json'), 'utf8'));
+  assert.deepEqual(alias.modelKeys.sort(), ['anthropic/mimo-v2.6-tp', 'mimo-v2.6-tp'].sort());
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -115,12 +150,13 @@ test('activateModel rejects empty api key', () => {
 
 test('readUniAgentState derives active and fingerprint', () => {
   const dir = tempDir();
-  activateModel(dir, group, model, 'sk-abc');
+  const res = activateModel(dir, group, model, 'sk-abc');
   const state = readUniAgentState(dir);
   assert.equal(state.modelSelection, 'customKey');
   assert.equal(state.active.provider, 'openai-compatible');
-  assert.equal(state.active.modelId, 'mimo-v2.6-flash');
+  assert.equal(state.active.modelId, 'mimo-tp/mimo-v2.6-tp');
+  assert.equal(state.active.displayName, 'mimo-tp/mimo-v2.6-tp');
   assert.equal(state.hasApiKeys, true);
-  assert.ok(state.fingerprint);
+  assert.equal(state.fingerprint, res.fingerprint);
   fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -9,6 +9,7 @@ export interface PanelDeps {
   importFromVSCode: () => Promise<ImportResult>;
   activate: (group: EndpointGroup, model: EndpointModel, apiKey: string) => Promise<ActivationResult>;
   readUniAgentState: () => Promise<UniAgentState | undefined>;
+  refreshUniAgent?: () => Promise<void> | void;
   postMessage: (message: unknown) => void;
 }
 
@@ -118,9 +119,20 @@ export function createPanelController(deps: PanelDeps): PanelController {
           deps.postMessage({
             type: 'toast',
             level: 'success',
-            message: `已写入 uni-agent 配置（${result.provider}/${result.modelId}），请重载 HBuilderV 窗口后生效`,
+            message: `已切换到 ${group.name}/${model.name || model.id}，正在刷新 uni-agent…`,
           });
           await sendState();
+          if (deps.refreshUniAgent) {
+            try {
+              await deps.refreshUniAgent();
+            } catch (e) {
+              deps.postMessage({
+                type: 'toast',
+                level: 'warning',
+                message: `已写入配置，但自动刷新失败：${e instanceof Error ? e.message : String(e)}，请手动重载 HBuilderV 窗口`,
+              });
+            }
+          }
           return;
         }
       }

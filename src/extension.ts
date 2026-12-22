@@ -219,11 +219,26 @@ export function activate(context: vscode.ExtensionContext): void {
     },
     activate: async (group, model, apiKey) => activateModel(uniAgentDir, group, model, apiKey),
     readUniAgentState: async () => readUniAgentState(uniAgentDir),
+    refreshUniAgent: async () => {
+      await context.globalState.update('customEndpoints.reopenAfterRefresh', true);
+      await vscode.commands.executeCommand('workbench.action.restartExtensionHost');
+      // 走到这里说明扩展宿主没有真正重启（如被 onWillStop 拦截），撤销标记并提示手动重载
+      await context.globalState.update('customEndpoints.reopenAfterRefresh', false);
+      throw new Error('自动刷新被拦截，请手动重载 HBuilderV 窗口');
+    },
     postMessage: (message) => CustomEndpointDialog.current?.postMessage(message),
   });
 
   const openDialog = () => CustomEndpointDialog.open(context, controller);
   const launcher = new CustomEndpointLauncherProvider(openDialog);
+
+  const reopenAfterRefresh = context.globalState.get<boolean>('customEndpoints.reopenAfterRefresh');
+  if (reopenAfterRefresh) {
+    void context.globalState.update('customEndpoints.reopenAfterRefresh', false);
+    setTimeout(() => {
+      void openDialog();
+    }, 900);
+  }
 
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(VIEW_ID, launcher),

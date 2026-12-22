@@ -34,12 +34,112 @@ export function getUniAgentDir(platform: NodeJS.Platform, env: NodeJS.ProcessEnv
   );
 }
 
-export function getUniAgentFiles(dir: string): { apiKeys: string; settings: string; config: string } {
+export function getUniAgentFiles(dir: string): { apiKeys: string; settings: string; config: string; aliasJson: string; aliasPlugin: string } {
   return {
     apiKeys: path.join(dir, 'api-keys.json'),
     settings: path.join(dir, 'settings.json'),
     config: path.join(dir, 'uni-agent', 'config', 'config.json'),
+    aliasJson: path.join(dir, 'uni-agent', 'config', 'custom-endpoint-alias.json'),
+    aliasPlugin: path.join(dir, 'uni-agent', 'config', 'plugin', 'custom-endpoint-alias.js'),
   };
+}
+
+// uni-agent 以 config/plugin/*.js 加载 opencode 插件（config/package.json 无 type 字段，故为 CJS）。
+// 插件把「分组名/模型名」键映射回真实 API 模型 ID，使显示名与请求模型解耦。
+const ALIAS_PLUGIN_SOURCE = `"use strict";
+// 由 hbuilderv-custom-endpoint 自动生成，勿手工修改
+const fs = require("fs");
+const path = require("path");
+
+const ALIAS_FILE = path.join(__dirname, "..", "custom-endpoint-alias.json");
+
+function loadAlias() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(ALIAS_FILE, "utf8"));
+    if (!raw || typeof raw !== "object") return null;
+    const apiId = typeof raw.apiId === "string" ? raw.apiId.trim() : "";
+    if (!apiId) return null;
+    return {
+      provider: typeof raw.provider === "string" && raw.provider.trim() ? raw.provider.trim() : "openai-compatible",
+      apiId,
+      displayName: typeof raw.displayName === "string" ? raw.displayName.trim() : "",
+      modelKeys: Array.isArray(raw.modelKeys)
+        ? raw.modelKeys.filter((k) => typeof k === "string" && k.trim())
+        : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+module.exports = {
+  id: "custom-endpoint-alias",
+  server: async function server() {
+    return {
+      config: async function config(config) {
+        try {
+          const alias = loadAlias();
+          if (!alias || alias.modelKeys.length === 0) return config;
+          const providers = (config.provider = config.provider || {});
+          const source = (providers[alias.provider] = providers[alias.provider] || {
+            id: alias.provider,
+            name: alias.provider,
+          });
+          source.models = source.models || {};
+          for (const key of alias.modelKeys) {
+            const entry = (source.models[key] = source.models[key] || {});
+            entry.id = alias.apiId;
+            if (alias.displayName) entry.name = alias.displayName;
+            const segments = key.split("/").filter(Boolean);
+            if (segments.length < 2) continue;
+            const aliasProviderId = segments[0];
+            const aliasModelId = segments.slice(1).join("/");
+            const aliasProvider = (providers[aliasProviderId] = providers[aliasProviderId] || {
+              id: aliasProviderId,
+              name: aliasProviderId,
+            });
+            if (!aliasProvider.npm && source.npm) aliasProvider.npm = source.npm;
+            if (!aliasProvider.options && source.options) aliasProvider.options = Object.assign({}, source.options);
+            aliasProvider.models = aliasProvider.models || {};
+            const aliasEntry = (aliasProvider.models[aliasModelId] = aliasProvider.models[aliasModelId] || {});
+            for (const field of ["limit", "attachment", "reasoning", "tool_call", "modalities"]) {
+              if (aliasEntry[field] === undefined && entry[field] !== undefined) aliasEntry[field] = entry[field];
+            }
+            aliasEntry.id = alias.apiId;
+            if (alias.displayName) aliasEntry.name = alias.displayName;
+            const enabled = Array.isArray(config.enabled_providers) ? config.enabled_providers : [];
+            if (!enabled.includes(aliasProviderId)) {
+              enabled.push(aliasProviderId);
+              config.enabled_providers = enabled;
+            }
+          }
+        } catch (error) {
+          console.error("[custom-endpoint-alias]", error && error.message ? error.message : error);
+        }
+        return config;
+      },
+    };
+  },
+};
+`;
+
+function writeTextFileIfChanged(file: string, text: string): void {
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text, 'utf8');
+}
+
+export function modelAliasKey(group: EndpointGroup, model: EndpointModel): string {
+  const parts = [group.name, model.name || model.id]
+    .map(p => String(p || '').trim().replace(/^\/+|\/+$/g, ''))
+    .filter(p => p.length > 0);
+  return parts.join('/') || model.id;
+}
+
+function stripProviderPrefix(modelKey: string, provider: string): string | undefined {
+  const segments = modelKey.split('/').filter(Boolean);
+  if (segments.length >= 2 && segments[0] === provider) return segments.slice(1).join('/');
+  return undefined;
 }
 
 function readJsonObject(file: string, label: string): Record<string, any> {
@@ -81,7 +181,6 @@ export function modelFingerprint(group: EndpointGroup, model: EndpointModel, api
   return sha256Short(JSON.stringify({
     provider: providerForGroup(group),
     id: model.id,
-    name: model.name,
     url: (model.url || group.baseUrl || '').trim(),
     maxInputTokens: model.maxInputTokens,
     maxOutputTokens: model.maxOutputTokens,
@@ -102,10 +201,17 @@ export function mergeApiKeys(existing: Record<string, unknown>, values: Record<s
   return result;
 }
 
+export interface ConfigModelEntry {
+  key: string;
+  apiId: string;
+  displayName: string;
+  model: EndpointModel;
+}
+
 export function mergeConfigJson(
   existing: Record<string, any>,
   provider: string,
-  model: EndpointModel,
+  entries: ConfigModelEntry[],
 ): Record<string, any> {
   const result = JSON.parse(JSON.stringify(existing ?? {})) as Record<string, any>;
   const providers = result.provider && typeof result.provider === 'object' && !Array.isArray(result.provider)
@@ -120,25 +226,29 @@ export function mergeConfigJson(
     ? providerRecord.models
     : {};
 
-  const prevModel = providerRecord.models[model.id] && typeof providerRecord.models[model.id] === 'object'
-    ? providerRecord.models[model.id]
-    : {};
-  const limit = prevModel.limit && typeof prevModel.limit === 'object' ? { ...prevModel.limit } : {};
-  if (model.maxInputTokens > 0) limit.context = model.maxInputTokens;
-  if (model.maxOutputTokens > 0) limit.output = model.maxOutputTokens;
+  for (const entry of entries) {
+    const model = entry.model;
+    const prevModel = providerRecord.models[entry.key] && typeof providerRecord.models[entry.key] === 'object'
+      ? providerRecord.models[entry.key]
+      : {};
+    const limit = prevModel.limit && typeof prevModel.limit === 'object' ? { ...prevModel.limit } : {};
+    if (model.maxInputTokens > 0) limit.context = model.maxInputTokens;
+    if (model.maxOutputTokens > 0) limit.output = model.maxOutputTokens;
 
-  providerRecord.models[model.id] = {
-    ...prevModel,
-    name: model.name || model.id,
-    limit,
-    attachment: !!model.vision,
-    reasoning: !!model.thinking,
-    tool_call: !!model.toolCalling,
-    modalities: {
-      input: model.vision ? ['text', 'image'] : ['text'],
-      output: ['text'],
-    },
-  };
+    providerRecord.models[entry.key] = {
+      ...prevModel,
+      id: entry.apiId,
+      name: entry.displayName,
+      limit,
+      attachment: !!model.vision,
+      reasoning: !!model.thinking,
+      tool_call: !!model.toolCalling,
+      modalities: {
+        input: model.vision ? ['text', 'image'] : ['text'],
+        output: ['text'],
+      },
+    };
+  }
   providers[provider] = providerRecord;
   result.provider = providers;
   return result;
@@ -155,38 +265,52 @@ export function activateModel(
   const url = (model.url || group.baseUrl || '').trim();
   if (!/^https?:\/\/\S+/i.test(url)) throw new Error('模型 URL 必须以 http:// 或 https:// 开头');
 
-  const { apiKeys: apiKeysFile, settings: settingsFile, config: configFile } = getUniAgentFiles(dir);
+  const { apiKeys: apiKeysFile, settings: settingsFile, config: configFile, aliasJson: aliasJsonFile, aliasPlugin: aliasPluginFile } = getUniAgentFiles(dir);
 
   const existingKeys = readJsonObject(apiKeysFile, 'api-keys.json');
   const existingSettings = readJsonObject(settingsFile, 'settings.json');
   const existingConfig = readJsonObject(configFile, 'config/config.json');
 
   const provider = providerForGroup(group);
+  const modelKey = modelAliasKey(group, model);
+  const entryKeys = Array.from(new Set([modelKey, stripProviderPrefix(modelKey, provider)].filter((k): k is string => !!k)));
   const fingerprint = modelFingerprint(group, model, key);
   const values: Record<string, string> = {
     UNI_AGENT_BASE_URL: url,
     UNI_AGENT_API_KEY: key,
     UNI_AGENT_PROVIDER: provider,
-    UNI_AGENT_MODEL: model.id,
-    UNI_AGENT_SMALL_FAST_MODEL: model.id,
+    UNI_AGENT_MODEL: modelKey,
+    UNI_AGENT_SMALL_FAST_MODEL: modelKey,
   };
-  if (model.maxInputTokens > 0) {
-    values.UNI_AGENT_MODEL_CONTEXT_WINDOW = String(model.maxInputTokens);
-  }
 
   const mergedKeys = mergeApiKeys(existingKeys, values);
+  // 上限写在 config 条目里；保留该键会触发 uni-agent 把输出上限重算成 32K
+  delete (mergedKeys as Record<string, unknown>).UNI_AGENT_MODEL_CONTEXT_WINDOW;
   const mergedSettings = { ...existingSettings, modelSelection: 'customKey' };
-  const mergedConfig = mergeConfigJson(existingConfig, provider, model);
+  const mergedConfig = mergeConfigJson(existingConfig, provider, entryKeys.map(k => ({
+    key: k,
+    apiId: model.id,
+    displayName: modelKey,
+    model,
+  })));
 
   writeJsonFile(apiKeysFile, mergedKeys, 0o600);
   writeJsonFile(settingsFile, mergedSettings);
   writeJsonFile(configFile, mergedConfig);
+  writeJsonFile(aliasJsonFile, {
+    provider,
+    modelKeys: entryKeys,
+    apiId: model.id,
+    displayName: modelKey,
+  });
+  writeTextFileIfChanged(aliasPluginFile, ALIAS_PLUGIN_SOURCE);
 
   return {
     dir,
     provider,
     modelId: model.id,
-    files: ['api-keys.json', 'settings.json', 'uni-agent/config/config.json'],
+    modelKey,
+    files: ['api-keys.json', 'settings.json', 'uni-agent/config/config.json', 'uni-agent/config/custom-endpoint-alias.json', 'uni-agent/config/plugin/custom-endpoint-alias.js'],
     fingerprint,
   };
 }
@@ -226,9 +350,11 @@ export function readUniAgentState(dir: string): UniAgentState {
       const limit = entry.limit && typeof entry.limit === 'object' ? entry.limit : {};
       if (Number(limit.context) > 0) state.active.contextWindow = Number(limit.context);
       if (Number(limit.output) > 0) state.active.maxOutput = Number(limit.output);
+      if (typeof entry.name === 'string' && entry.name.trim()) state.active.displayName = entry.name.trim();
     }
     if (entry && typeof entry === 'object' && apiKey) {
       const limit = entry.limit && typeof entry.limit === 'object' ? entry.limit : {};
+      const apiId = typeof entry.id === 'string' && entry.id.trim() ? entry.id.trim() : modelId;
       const fakeGroup: EndpointGroup = {
         id: '',
         name: provider,
@@ -237,7 +363,7 @@ export function readUniAgentState(dir: string): UniAgentState {
         models: [],
       };
       const fakeModel: EndpointModel = {
-        id: modelId,
+        id: apiId,
         name: typeof entry.name === 'string' && entry.name ? entry.name : modelId,
         url: baseUrl,
         maxInputTokens: Number(limit.context) > 0 ? Number(limit.context) : 0,

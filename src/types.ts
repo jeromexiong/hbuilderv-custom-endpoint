@@ -50,6 +50,7 @@ export interface UniAgentState {
     baseUrl?: string;
     contextWindow?: number;
     maxOutput?: number;
+    displayName?: string;
   };
   hasApiKeys: boolean;
   fingerprint?: string;
@@ -59,6 +60,7 @@ export interface ActivationResult {
   dir: string;
   provider: string;
   modelId: string;
+  modelKey: string;
   files: string[];
   fingerprint: string;
 }

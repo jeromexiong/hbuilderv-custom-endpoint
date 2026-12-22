@@ -2,65 +2,32 @@
 
 在 HBuilderV 中管理 customendpoint 端点组，从 VS Code 导入模型，并一键把模型配置写入 uni-agent。
 
-![自定义模型面板](design-demos/shots/panel-real.png)
-
-## 功能
-
-- 模态 Webview 弹框：Hero 当前模型读数 + Bento 统计 + 两列通道卡片
-- 点击左侧活动栏「自定义模型」图标直接弹出弹框并自动收起侧栏
-- 新增 / 编辑 / 删除端点组和模型
-- 从当前 VS Code 的 `chatLanguageModels.json` 导入 `vendor: customendpoint` 端点组
-- 激活模型时写入 uni-agent 的 `api-keys.json`、`settings.json`、`config/config.json`
-- API Key 保存在 HBuilderV `SecretStorage`，不会写进面板或日志
-
-## 界面预览
-
-### 方向二 · 控制台（最终实现）
-
-![控制台方向](design-demos/shots/dir-2-wide.png)
-
-### 备选方向
-
-| 方向一 · 索引台 | 方向三 · 功能清单 |
-| --- | --- |
-| ![](design-demos/shots/dir-1-wide.png) | ![](design-demos/shots/dir-3-wide.png) |
-
 ## 安装
 
-构建 VSIX：
-
-```bash
-pnpm install
-pnpm run compile
-pnpm run package
-```
-
-在 HBuilderV 扩展视图选择「从 VSIX 安装」，选择生成的 `hbuilderv-custom-endpoint.vsix`。
+在 HBuilderV 扩展视图选择「从 VSIX 安装」，选中 [hbuilderv-custom-endpoint.vsix](./hbuilderv-custom-endpoint.vsix)。
 
 ## 使用
 
-1. 点击左侧活动栏「自定义模型」图标，会直接弹出模态 Webview 弹框；或使用命令面板「自定义模型: 打开自定义模型面板」。
-2. 点击「从 VS Code 导入」，会读取 VS Code 的 `chatLanguageModels.json` 并尝试解密 API Key（macOS）。
-3. 在某个模型上点击「设为 uni-agent 模型」。
-4. 按提示重载 HBuilderV 窗口，让 uni-agent 重新加载配置。
+![自定义模型面板](design-demos/shots/panel-real.png)
 
-也可以点击「新增端点」，手动填写端点组、Base URL、API Key 和模型列表。
+1. 点击左侧活动栏「自定义模型」图标，或命令面板执行「自定义模型: 打开自定义模型面板」。
+2. 添加端点：
+   - 导入：点击「从 VS Code 导入」，读取 VS Code `chatLanguageModels.json` 中 `customendpoint` 端点组。
+   - 手动：点击「新增端点」，填写名称、API 类型、Base URL、API Key，点击「添加模型」添加模型后点击「保存」。
+3. 点击模型右侧「切换」：
+   - 写入 uni-agent 配置后**自动刷新**（重启扩展宿主并自动重开面板），无需手动重载窗口。
+   - uni-agent 底部模型选择器显示**「分组名/模型名」**（如 `mimo-tp/mimo-v2.6-tp`），不再是 `provider/modelId`。
 
-## 说明
+## 显示名与真实模型 ID
 
+uni-agent 自定义 Key 模式的显示名固定为 `UNI_AGENT_MODEL`，且默认直接用作请求模型 ID。本插件把 `UNI_AGENT_MODEL` 写成「分组名/模型名」，并安装一个轻量 uni-agent 插件（`uni-agent/config/plugin/custom-endpoint-alias.js`）把该显示键映射回真实 API 模型 ID——**显示名与请求模型解耦**，界面显示分组名-模型名，实际请求仍用端点要求的真实模型 ID。
+
+## 注意
+
+- 仅 macOS 支持导入时自动解密 VS Code 的 API Key，其他平台需手动填写。
+- API 类型 `messages` 映射为 uni-agent 的 `anthropic`，其他类型映射为 `openai-compatible`。
+- API Key 保存在 HBuilderV 的 SecretStorage 中；写入 uni-agent 时仅落盘到 `api-keys.json`（0600）。
 - 激活时写入路径（uni-agent 实际读取位置）：
   - macOS: `~/Library/Application Support/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/`
-  - Windows: `%APPDATA%/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/`
-  - Linux: `~/.config/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/`
-  - `api-keys.json`、`settings.json` 在 `dcloud-ide.uni-agent/` 根下；`config/config.json` 在 `dcloud-ide.uni-agent/uni-agent/config/` 下
-- VS Code API Key 自动解密仅支持 macOS（使用 Keychain 中 `Code Safe Storage` 密钥）。其他平台会导入端点组和模型，但需要手动填写 API Key。
-- API 类型 `messages` 会映射为 uni-agent 供应商 `anthropic`，其他映射为 `openai-compatible`。
-- 本版本不实现 HBuilderV 原生 `LanguageModelChatProvider`。
-
-## 开发
-
-```bash
-pnpm run compile
-pnpm run test
-pnpm run package
-```
+  - `api-keys.json`、`settings.json` 在根目录；`config/config.json`、`custom-endpoint-alias.json`、`plugin/custom-endpoint-alias.js` 在 `uni-agent/config/` 下
+- 自动刷新内部使用「重启扩展宿主」（Developer: Restart Extension Host）；若被拦截会提示手动重载窗口。

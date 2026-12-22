@@ -113,7 +113,24 @@ function renderHero() {
   const live = document.querySelector('.live');
   live.className = 'live' + (active ? '' : ' off');
   live.innerHTML = `<i></i>${active ? 'active' : 'inactive'}`;
-  document.getElementById('heroName').textContent = active ? active.modelId : '未激活';
+  let heroLabel = '未激活';
+  if (active) {
+    if (active.displayName) {
+      heroLabel = active.displayName;
+    } else {
+      const group = state.groups.find(g => g.name === active.provider || (g.id === state.active?.groupId));
+      let model = group?.models.find(m => m.id === active.modelId);
+      if (!model) {
+        for (const g of state.groups) {
+          const found = g.models.find(m => m.id === active.modelId);
+          if (found) { model = found; break; }
+        }
+      }
+      const groupName = group ? group.name : active.provider;
+      heroLabel = model ? `${groupName}/${model.name || model.id}` : `${active.provider}/${active.modelId}`;
+    }
+  }
+  document.getElementById('heroName').textContent = heroLabel;
   const sub = document.getElementById('heroSub');
   if (active) {
     const provider = active.provider || 'openai-compatible';
