@@ -99,33 +99,30 @@ class CustomEndpointLauncherProvider implements vscode.WebviewViewProvider {
   ) {}
 
   resolveWebviewView(webviewView: vscode.WebviewView): void {
-    const mediaRoot = vscode.Uri.joinPath(this.context.extensionUri, 'media');
-    const styleUri = webviewView.webview.asWebviewUri(vscode.Uri.joinPath(mediaRoot, 'style.css'));
     const nonce = createNonce();
     webviewView.webview.options = {
       enableScripts: true,
-      localResourceRoots: [mediaRoot],
+      localResourceRoots: [],
     };
     webviewView.webview.html = `<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webviewView.webview.cspSource}; script-src 'nonce-${nonce}';">
-<link rel="stylesheet" href="${styleUri}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';">
 <style>
-  body { padding: 18px 14px; background: var(--bg); }
-  .launch { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--teal); background: var(--teal); color: #08221f; font: 600 13px var(--sans); cursor: pointer; }
-  .hint { margin-top: 10px; font-size: 11.5px; line-height: 1.7; color: var(--dim); }
+  html, body { margin: 0; padding: 0; background: #0a0d11; }
+  body { display: none; }
+  .boot { display: flex; align-items: center; justify-content: center; height: 120px; color: #586674; font: 12px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
 </style></head>
 <body>
-  <button class="launch" id="open">打开自定义模型面板</button>
-  <div class="hint">面板会在编辑器区域打开，支持宽屏两列通道布局。</div>
+  <div class="boot">正在打开自定义模型面板…</div>
   <script nonce="${nonce}">
     const vscode = acquireVsCodeApi();
-    document.getElementById('open').addEventListener('click', () => vscode.postMessage({ type: 'openFull' }));
+    vscode.postMessage({ type: 'openFull' });
   </script>
 </body></html>`;
     webviewView.webview.onDidReceiveMessage((message: unknown) => {
       if (message && typeof message === 'object' && (message as { type?: string }).type === 'openFull') {
         this.openPanel();
+        void vscode.commands.executeCommand('workbench.action.closeSidebar');
       }
     });
   }

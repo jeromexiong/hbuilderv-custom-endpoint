@@ -47,6 +47,7 @@
         }
       ]
     },
+    "menus": {},
     "commands": [
       {
         "command": "customEndpoints.open",
@@ -72,26 +73,7 @@
         "category": "自定义模型",
         "icon": "$(add)"
       }
-    ],
-    "menus": {
-      "view/title": [
-        {
-          "command": "customEndpoints.refresh",
-          "when": "view == customEndpoints.view",
-          "group": "navigation@1"
-        },
-        {
-          "command": "customEndpoints.importVSCode",
-          "when": "view == customEndpoints.view",
-          "group": "navigation@2"
-        },
-        {
-          "command": "customEndpoints.addGroup",
-          "when": "view == customEndpoints.view",
-          "group": "navigation@3"
-        }
-      ]
-    }
+    ]
   },
   "scripts": {
     "compile": "tsc -p tsconfig.json",
