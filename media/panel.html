@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${cspSource} https: data:; style-src ${cspSource}; script-src 'nonce-${nonce}';">
+<title>自定义模型</title>
+<link rel="stylesheet" href="${styleUri}">
+</head>
+<body>
+<div class="page">
+  <section class="hero">
+    <div class="hero-top">
+      <span class="hero-label">uni-agent 当前通道</span>
+      <span class="live"><i></i>active</span>
+    </div>
+    <div class="hero-name" id="heroName">未激活</div>
+    <div class="hero-sub" id="heroSub">—</div>
+    <div class="hero-meter">
+      <div class="meter-track"><div class="meter-fill" id="meterFill"></div></div>
+      <div class="meter-row"><span id="meterCtx">上下文 —</span><span id="meterOut">输出 —</span></div>
+    </div>
+  </section>
+
+  <div class="bento">
+    <div class="stat"><div class="v" id="statGroups">0</div><div class="k">端点组</div></div>
+    <div class="stat"><div class="v" id="statModels">0</div><div class="k">模型</div></div>
+    <div class="stat"><div class="v" id="statKeys">0/0</div><div class="k">Key 就绪</div></div>
+  </div>
+
+  <div class="bar">
+    <input id="filter" type="search" placeholder="筛选通道…" aria-label="筛选通道">
+    <button id="btnImport">从 VS Code 导入</button>
+    <button id="btnAdd" class="solid">新增端点</button>
+  </div>
+
+  <div class="channels" id="groups"></div>
+  <div class="foot"><span id="count"></span><span>点击通道切换 · 编辑 / 删除在组头</span></div>
+</div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <h2 id="sheetTitle">编辑端点组</h2>
+    <div class="field"><label>名称</label><input id="fName"></div>
+    <div class="field-row">
+      <div class="field"><label>API 类型</label><select id="fType"><option value="chat-completions">chat-completions</option><option value="messages">messages</option></select></div>
+      <div class="field"><label>Base URL</label><input id="fBase" placeholder="https://api.example.com/v1"></div>
+    </div>
+    <div class="field"><label>API Key（留空保持不变）</label><input id="fKey" type="password" placeholder="sk-..."></div>
+    <div class="field"><label>模型</label><div id="modelList"></div><button class="btn small" id="btnAddModel">添加模型</button></div>
+    <div class="sheet-footer">
+      <button class="btn" id="btnCancel">取消</button>
+      <button class="btn primary" id="btnSave">保存</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script nonce="${nonce}" src="${scriptUri}"></script>
+</body>
+</html>

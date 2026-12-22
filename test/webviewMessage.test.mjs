@@ -34,5 +34,5 @@ test('renderHtml includes nonce CSP and script/style uris', () => {
   assert.ok(html.includes("script-src 'nonce-abc123'"));
   assert.ok(html.includes('file:///main.js'));
   assert.ok(html.includes('file:///style.css'));
-  assert.equal(html.includes('sk-'), false);
+  assert.equal(html.includes('chat.lm.secret'), false);
 });

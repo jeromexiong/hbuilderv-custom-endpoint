@@ -48,6 +48,8 @@ export interface UniAgentState {
     provider: string;
     modelId: string;
     baseUrl?: string;
+    contextWindow?: number;
+    maxOutput?: number;
   };
   hasApiKeys: boolean;
   fingerprint?: string;

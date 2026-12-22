@@ -222,6 +222,11 @@ export function readUniAgentState(dir: string): UniAgentState {
     if (baseUrl) state.active.baseUrl = baseUrl;
 
     const entry = config?.provider?.[provider]?.models?.[modelId];
+    if (entry && typeof entry === 'object') {
+      const limit = entry.limit && typeof entry.limit === 'object' ? entry.limit : {};
+      if (Number(limit.context) > 0) state.active.contextWindow = Number(limit.context);
+      if (Number(limit.output) > 0) state.active.maxOutput = Number(limit.output);
+    }
     if (entry && typeof entry === 'object' && apiKey) {
       const limit = entry.limit && typeof entry.limit === 'object' ? entry.limit : {};
       const fakeGroup: EndpointGroup = {

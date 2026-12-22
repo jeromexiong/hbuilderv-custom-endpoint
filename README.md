@@ -4,7 +4,8 @@
 
 ## 功能
 
-- 左侧活动栏「自定义模型」Webview 面板
+- 编辑器区域宽屏 Webview 面板：Hero 当前模型读数 + Bento 统计 + 两列通道卡
+- 左侧活动栏提供「打开自定义模型面板」入口
 - 新增 / 编辑 / 删除端点组和模型
 - 从当前 VS Code 的 `chatLanguageModels.json` 导入 `vendor: customendpoint` 端点组
 - 激活模型时写入 uni-agent 的 `api-keys.json`、`settings.json`、`config/config.json`
@@ -24,7 +25,7 @@ pnpm run package
 
 ## 使用
 
-1. 点击左侧活动栏「自定义模型」。
+1. 点击左侧活动栏「自定义模型」，再点击「打开自定义模型面板」；或使用命令面板「自定义模型: 打开自定义模型面板」。
 2. 点击「从 VS Code 导入」，会读取 VS Code 的 `chatLanguageModels.json` 并尝试解密 API Key（macOS）。
 3. 在某个模型上点击「设为 uni-agent 模型」。
 4. 按提示重载 HBuilderV 窗口，让 uni-agent 重新加载配置。
