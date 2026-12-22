@@ -2,14 +2,28 @@
 
 在 HBuilderV 中管理 customendpoint 端点组，从 VS Code 导入模型，并一键把模型配置写入 uni-agent。
 
+![自定义模型面板](design-demos/shots/panel-real.png)
+
 ## 功能
 
-- 编辑器区域宽屏 Webview 面板：Hero 当前模型读数 + Bento 统计 + 两列通道卡
-- 点击左侧活动栏「自定义模型」图标会直接弹出编辑器面板并自动收起侧栏，侧栏不再显示额外内容。
+- 模态 Webview 弹框：Hero 当前模型读数 + Bento 统计 + 两列通道卡片
+- 点击左侧活动栏「自定义模型」图标直接弹出弹框并自动收起侧栏
 - 新增 / 编辑 / 删除端点组和模型
 - 从当前 VS Code 的 `chatLanguageModels.json` 导入 `vendor: customendpoint` 端点组
 - 激活模型时写入 uni-agent 的 `api-keys.json`、`settings.json`、`config/config.json`
 - API Key 保存在 HBuilderV `SecretStorage`，不会写进面板或日志
+
+## 界面预览
+
+### 方向二 · 控制台（最终实现）
+
+![控制台方向](design-demos/shots/dir-2-wide.png)
+
+### 备选方向
+
+| 方向一 · 索引台 | 方向三 · 功能清单 |
+| --- | --- |
+| ![](design-demos/shots/dir-1-wide.png) | ![](design-demos/shots/dir-3-wide.png) |
 
 ## 安装
 

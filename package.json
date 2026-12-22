@@ -7,7 +7,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": ""
+    "url": "https://github.com/jeromexiong/hbuilderv-custom-endpoint"
   },
   "engines": {
     "vscode": "^1.90.0"
@@ -87,5 +87,9 @@
     "@types/vscode": "^1.90.0",
     "@vscode/vsce": "^3.2.1",
     "typescript": "^5.7.2"
+  },
+  "homepage": "https://github.com/jeromexiong/hbuilderv-custom-endpoint",
+  "bugs": {
+    "url": "https://github.com/jeromexiong/hbuilderv-custom-endpoint/issues"
   }
 }
