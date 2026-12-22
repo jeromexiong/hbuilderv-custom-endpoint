@@ -16,7 +16,7 @@
 - HBuilderV extension host is VS Code 1.129.1 compatible.
 - API keys live in `SecretStorage`; never in `settings.json`, logs, or webview HTML. Only `activateModel` writes the selected key to uni-agent `api-keys.json`.
 - macOS secret decryption only in v1; other platforms import groups without keys and warn.
-- uni-agent config paths: `HBuilderV/User/globalStorage/dcloud-ide.uni-agent/uni-agent/`.
+- uni-agent config paths: `HBuilderV/User/globalStorage/dcloud-ide.uni-agent/` (`api-keys.json`、`settings.json`；`config/config.json` 位于 `uni-agent/config/`).
 - `api-keys.json` writes are merges, mode `0600`, and preserve unrelated keys.
 - `settings.json` and `config.json` are plain JSON object merges; on parse failure report error and do not overwrite.
 - `chatLanguageModels.json` import filters `vendor === "customendpoint"`, upserts by group name, and keeps existing keys when decryption/import key is missing.

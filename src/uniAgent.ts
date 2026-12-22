@@ -14,7 +14,6 @@ export function getUniAgentDir(platform: NodeJS.Platform, env: NodeJS.ProcessEnv
       'User',
       'globalStorage',
       'dcloud-ide.uni-agent',
-      'uni-agent',
     );
   }
   if (platform === 'win32') {
@@ -24,7 +23,6 @@ export function getUniAgentDir(platform: NodeJS.Platform, env: NodeJS.ProcessEnv
       'User',
       'globalStorage',
       'dcloud-ide.uni-agent',
-      'uni-agent',
     );
   }
   return path.join(
@@ -33,8 +31,15 @@ export function getUniAgentDir(platform: NodeJS.Platform, env: NodeJS.ProcessEnv
     'User',
     'globalStorage',
     'dcloud-ide.uni-agent',
-    'uni-agent',
   );
+}
+
+export function getUniAgentFiles(dir: string): { apiKeys: string; settings: string; config: string } {
+  return {
+    apiKeys: path.join(dir, 'api-keys.json'),
+    settings: path.join(dir, 'settings.json'),
+    config: path.join(dir, 'uni-agent', 'config', 'config.json'),
+  };
 }
 
 function readJsonObject(file: string, label: string): Record<string, any> {
@@ -150,9 +155,7 @@ export function activateModel(
   const url = (model.url || group.baseUrl || '').trim();
   if (!/^https?:\/\/\S+/i.test(url)) throw new Error('模型 URL 必须以 http:// 或 https:// 开头');
 
-  const apiKeysFile = path.join(dir, 'api-keys.json');
-  const settingsFile = path.join(dir, 'settings.json');
-  const configFile = path.join(dir, 'config', 'config.json');
+  const { apiKeys: apiKeysFile, settings: settingsFile, config: configFile } = getUniAgentFiles(dir);
 
   const existingKeys = readJsonObject(apiKeysFile, 'api-keys.json');
   const existingSettings = readJsonObject(settingsFile, 'settings.json');
@@ -183,7 +186,7 @@ export function activateModel(
     dir,
     provider,
     modelId: model.id,
-    files: ['api-keys.json', 'settings.json', 'config/config.json'],
+    files: ['api-keys.json', 'settings.json', 'uni-agent/config/config.json'],
     fingerprint,
   };
 }
@@ -197,9 +200,10 @@ export function readUniAgentState(dir: string): UniAgentState {
       return {};
     }
   };
-  const settings = readSafe(path.join(dir, 'settings.json'));
-  const keys = readSafe(path.join(dir, 'api-keys.json'));
-  const config = readSafe(path.join(dir, 'config', 'config.json'));
+  const files = getUniAgentFiles(dir);
+  const settings = readSafe(files.settings);
+  const keys = readSafe(files.apiKeys);
+  const config = readSafe(files.config);
 
   if (typeof settings.modelSelection === 'string') {
     state.modelSelection = settings.modelSelection;

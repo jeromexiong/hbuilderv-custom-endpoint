@@ -37,7 +37,8 @@ function tempDir() {
 }
 
 test('getUniAgentDir resolves paths per platform', () => {
-  assert.ok(getUniAgentDir('darwin', { HOME: '/Users/x' }).includes('/Library/Application Support/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/uni-agent'));
+  const mac = getUniAgentDir('darwin', { HOME: '/Users/x' });
+  assert.equal(mac, '/Users/x/Library/Application Support/HBuilderV/User/globalStorage/dcloud-ide.uni-agent');
   assert.ok(getUniAgentDir('win32', { APPDATA: 'C:\\Users\\x\\AppData\\Roaming' }).includes('HBuilderV'));
   assert.ok(getUniAgentDir('linux', { HOME: '/home/x' }).includes('.config/HBuilderV'));
 });
@@ -82,7 +83,7 @@ test('activateModel writes all files and sets modelSelection customKey', () => {
   const settings = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
   assert.equal(settings.modelSelection, 'customKey');
 
-  const config = JSON.parse(fs.readFileSync(path.join(dir, 'config', 'config.json'), 'utf8'));
+  const config = JSON.parse(fs.readFileSync(path.join(dir, 'uni-agent', 'config', 'config.json'), 'utf8'));
   assert.ok(config.provider['openai-compatible'].models['mimo-v2.6-flash']);
 
   const mode = fs.statSync(path.join(dir, 'api-keys.json')).mode & 0o777;

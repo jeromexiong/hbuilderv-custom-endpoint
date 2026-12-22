@@ -33,10 +33,11 @@ pnpm run package
 
 ## 说明
 
-- 激活时写入路径：
-  - macOS: `~/Library/Application Support/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/uni-agent/`
-  - Windows: `%APPDATA%/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/uni-agent/`
-  - Linux: `~/.config/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/uni-agent/`
+- 激活时写入路径（uni-agent 实际读取位置）：
+  - macOS: `~/Library/Application Support/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/`
+  - Windows: `%APPDATA%/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/`
+  - Linux: `~/.config/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/`
+  - `api-keys.json`、`settings.json` 在 `dcloud-ide.uni-agent/` 根下；`config/config.json` 在 `dcloud-ide.uni-agent/uni-agent/config/` 下
 - VS Code API Key 自动解密仅支持 macOS（使用 Keychain 中 `Code Safe Storage` 密钥）。其他平台会导入端点组和模型，但需要手动填写 API Key。
 - API 类型 `messages` 会映射为 uni-agent 供应商 `anthropic`，其他映射为 `openai-compatible`。
 - 本版本不实现 HBuilderV 原生 `LanguageModelChatProvider`。

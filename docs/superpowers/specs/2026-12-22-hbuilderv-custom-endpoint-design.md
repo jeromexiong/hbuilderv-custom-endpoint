@@ -24,7 +24,7 @@ Jerome uses custom OpenAI-compatible / endpoint models in VS Code (`chatLanguage
 
 - HBuilderV is based on VS Code 1.129.1; extension host API is standard VS Code extension API.
 - Official model behavior is driven by `uni-agent` global files under:
-  `~/Library/Application Support/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/uni-agent/`
+  `~/Library/Application Support/HBuilderV/User/globalStorage/dcloud-ide.uni-agent/` (`api-keys.json`、`settings.json`；`config/config.json` 位于其下 `uni-agent/config/`)
 - uni-agent customKey mode requires `api-keys.json` with:
   `UNI_AGENT_BASE_URL`, `UNI_AGENT_API_KEY`, `UNI_AGENT_PROVIDER`, `UNI_AGENT_MODEL`,
   optional `UNI_AGENT_SMALL_FAST_MODEL`, `UNI_AGENT_MODEL_CONTEXT_WINDOW`.
