@@ -292,12 +292,12 @@ document.addEventListener('click', (event) => {
     const group = state.editing;
     if (!group) return;
     const payload = {
-      id: group.id || undefined,
       name: group.name,
       apiType: group.apiType,
       baseUrl: group.baseUrl,
       models: group.models,
     };
+    if (group.id) payload.id = group.id;
     const message = { type: 'saveGroup', group: payload };
     if (state.editKey.trim()) message.apiKey = state.editKey;
     post(message);
